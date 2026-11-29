@@ -130,6 +130,8 @@ def check_shop(shop):
                     "variant": variant.get("title"),
                     "price": (variant.get("price") or 0) / 100,
                     "url": url,
+                    # Shopify link that puts this exact variant in the cart and opens checkout.
+                    "cart": f"{shop['base']}/cart/{variant.get('id')}:1",
                 }
     return hits, problems
 
@@ -280,7 +282,7 @@ def main():
             notify(
                 f"In stock: {item['variant']} at {item['shop']}",
                 f"{item['product']} ({item['variant']}) for ${item['price']:,.2f}",
-                click=item["url"],
+                click=item.get("cart") or item["url"],
                 priority=5,
             )
 

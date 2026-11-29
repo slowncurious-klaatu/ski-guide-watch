@@ -13,6 +13,7 @@ Shops covered: Tactical Distributors, Arc'teryx Resale, Operator Outlet.
 - `state.json` remembers what was in stock last time, so you are alerted once per restock.
 - `docs/` is the Home Screen app: a status page that also receives the alerts.
 - `requirements.txt` lists the one library the workflow installs to send alerts to the app.
+- `mac/` holds the optional checker that runs on a Mac.
 
 ## Setup: Home Screen app
 
@@ -40,6 +41,25 @@ go only to devices whose code is in `PUSH_SUBSCRIPTION`.
    Name it `NTFY_TOPIC` and paste the topic name as the value.
 3. Actions tab > "Ski Guide Jacket watch" > Run workflow, with "Send a test notification only" ticked.
 4. Run it once more without the tick and read the log. Each shop should report a count.
+
+## Mac checker (optional)
+
+Runs the same check on a Mac every 2 minutes, as a background job that starts at login.
+It only runs while the Mac is awake, so GitHub stays the backup.
+
+When a Medium is in stock it shows a Mac notification, alerts the phone app, and opens the
+shop's checkout in the browser with the jacket already in the cart. It never pays: you
+confirm the purchase yourself.
+
+- Install or update: `mac/install.sh` (run it again after changing `check_stock.py`).
+- Check less or more often: `EVERY_SECONDS=300 mac/install.sh`.
+- Test alert: `~/Library/Application\ Support/SkiWatch/venv/bin/python ~/Library/Application\ Support/SkiWatch/mac_watch.py --test`
+- Stop it: `mac/uninstall.sh` (add `--all` to delete its files too).
+
+Its files, log (`watch.log`) and own `state.json` live in `~/Library/Application Support/SkiWatch`.
+To alert the phone it needs two files there: `vapid-private-key.txt` and `device-code.json`
+(the device code copied from the app). Because the Mac and GitHub keep separate state, the
+same restock can alert twice.
 
 ## Changing what it watches
 
