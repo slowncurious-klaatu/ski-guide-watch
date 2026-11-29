@@ -1,7 +1,8 @@
 # Ski Guide Jacket watch
 
 Checks three shops every 15 minutes for a men's Medium Arc'teryx Ski Guide Jacket and
-sends a phone notification through ntfy when one is in stock.
+sends a phone notification when one is in stock. Alerts go to a small private web app on
+your Home Screen, to ntfy, or to both.
 
 Shops covered: Tactical Distributors, Arc'teryx Resale, Operator Outlet.
 
@@ -10,8 +11,29 @@ Shops covered: Tactical Distributors, Arc'teryx Resale, Operator Outlet.
 - `check_stock.py` does the checking and sends the notification.
 - `.github/workflows/watch.yml` tells GitHub to run it on a schedule.
 - `state.json` remembers what was in stock last time, so you are alerted once per restock.
+- `docs/` is the Home Screen app: a status page that also receives the alerts.
+- `requirements.txt` lists the one library the workflow installs to send alerts to the app.
 
-## Setup
+## Setup: Home Screen app
+
+The app is a web page served by GitHub Pages. Alerts go from GitHub straight to Apple's or
+Google's push service, signed with a key only this repository holds.
+
+1. Settings > Pages > Source "Deploy from a branch", then pick the branch and the `/docs` folder.
+2. Settings > Secrets and variables > Actions > New repository secret. Name it
+   `VAPID_PRIVATE_KEY` and paste the private push key. Its public half is `PUSH_PUBLIC_KEY`
+   in `docs/index.html`; the two must be replaced together.
+3. On the phone, open `https://slowncurious-klaatu.github.io/ski-guide-watch/`. On iPhone use
+   Safari, choose Share > Add to Home Screen, then open the app from the Home Screen.
+4. Tap "Enable notifications", then "Copy device code".
+5. Add a second secret named `PUSH_SUBSCRIPTION` with the device code as its value. For more
+   than one device, put the codes in a list: `[code1, code2]`.
+6. Actions tab > "Ski Guide Jacket watch" > Run workflow, with "Send a test notification only" ticked.
+
+Anyone can open the page, but it shows only what this repository already shows, and alerts
+go only to devices whose code is in `PUSH_SUBSCRIPTION`.
+
+## Setup: ntfy (optional)
 
 1. Install the ntfy app on your phone and subscribe to a long, hard-to-guess topic name.
 2. In this repository: Settings > Secrets and variables > Actions > New repository secret.
@@ -31,4 +53,7 @@ Edit the top of `check_stock.py`:
 
 - GitHub may start scheduled runs late, especially in a new repository.
 - If a shop blocks the checker, you get a "Stock watch problem" notification after 6 failed runs in a row.
+- If no alert channel accepts a notification, the run fails and the alert is tried again next run.
+- If the phone issues a new device code (after reinstalling the app, for example), update `PUSH_SUBSCRIPTION`.
+- The app's status page reads this repository through GitHub, so it stops loading if the repository is made private.
 - It does not cover StockX, the Arc'teryx Outlet or Deliberate Dynamics.

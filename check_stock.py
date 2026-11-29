@@ -5,9 +5,12 @@ Each run:
   1. asks every shop for its product data (known pages plus a search),
   2. looks for a Medium variant marked available,
   3. compares with the previous run (state.json),
-  4. sends a push notification through ntfy for anything newly in stock.
+  4. sends a push notification for anything newly in stock: to the home-screen
+     app (docs/) when VAPID_PRIVATE_KEY and PUSH_SUBSCRIPTION are set, and
+     through ntfy when NTFY_TOPIC is set.
 
-Uses only the Python standard library, so there is nothing to install.
+Checking uses only the Python standard library. Sending to the app needs the
+pywebpush package (requirements.txt), which the workflow installs.
 """
 import datetime
 import json
@@ -54,6 +57,8 @@ STATE_FILE = "state.json"
 FAILURES_BEFORE_ALERT = 6   # consecutive failed runs before you are told a shop check is broken
 USER_AGENT = "Mozilla/5.0 (personal stock watcher)"
 TIMEOUT = 25
+APP_URL = "https://slowncurious-klaatu.github.io/ski-guide-watch/"  # the home-screen app (docs/)
+PUSH_KEEP_SECONDS = 12 * 60 * 60  # how long a phone that is offline can still receive an alert
 
 
 class PageGone(Exception):
@@ -129,12 +134,7 @@ def check_shop(shop):
     return hits, problems
 
 
-def notify(title, message, click=None, priority=4):
-    topic = os.environ.get("NTFY_TOPIC", "").strip()
-    print(f"NOTIFY: {title} | {message} | {click or ''}")
-    if not topic:
-        print("  (NTFY_TOPIC is not set, so no push was sent)")
-        return False
+def send_ntfy(topic, title, message, click, priority):
     body = {"topic": topic, "title": title, "message": message, "priority": priority, "tags": ["ski"]}
     if click:
         body["click"] = click
@@ -146,6 +146,79 @@ def notify(title, message, click=None, priority=4):
     )
     with urllib.request.urlopen(req, timeout=TIMEOUT):
         pass
+
+
+def send_web_push(private_key, device_codes, title, message, click, priority):
+    """Send straight to the home-screen app. Returns how many devices accepted it.
+
+    Nothing here prints a device code or its address: the run log is public.
+    """
+    from pywebpush import WebPushException, webpush  # installed by the workflow
+
+    devices = json.loads(device_codes)
+    if isinstance(devices, dict):
+        devices = [devices]
+    # This shape is shown by newer iPhones on their own, and by docs/sw.js everywhere else.
+    payload = json.dumps(
+        {"web_push": 8030, "notification": {"title": title, "body": message, "navigate": click or APP_URL}}
+    )
+    accepted = 0
+    for number, device in enumerate(devices, start=1):
+        try:
+            webpush(
+                subscription_info=device,
+                data=payload,
+                vapid_private_key=private_key,
+                # Who is sending: the app's own site (the library accepts no path here).
+                vapid_claims={"sub": "https://" + urllib.parse.urlsplit(APP_URL).netloc},
+                ttl=PUSH_KEEP_SECONDS,
+                headers={"Urgency": "high" if priority >= 4 else "normal"},
+                timeout=TIMEOUT,
+            )
+            accepted += 1
+        except WebPushException as err:
+            status = getattr(err.response, "status_code", None)
+            if status in (404, 410):
+                print(f"  (device {number} is no longer registered: open the app, enable notifications"
+                      " again and update the PUSH_SUBSCRIPTION secret)")
+            else:
+                print(f"  (app push to device {number} was refused with status {status})")
+        except Exception as err:
+            print(f"  (app push to device {number} failed: {type(err).__name__})")
+    return accepted
+
+
+def notify(title, message, click=None, priority=4):
+    """Send through every channel that has its secrets set. True if at least one worked."""
+    print(f"NOTIFY: {title} | {message} | {click or ''}")
+    topic = os.environ.get("NTFY_TOPIC", "").strip()
+    push_key = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
+    device_codes = os.environ.get("PUSH_SUBSCRIPTION", "").strip()
+    tried = delivered = 0
+
+    if push_key and device_codes:
+        tried += 1
+        try:
+            if send_web_push(push_key, device_codes, title, message, click, priority):
+                delivered += 1
+                print("  (sent to the app)")
+        except Exception as err:
+            print(f"  (app push could not be sent: {type(err).__name__})")
+    if topic:
+        tried += 1
+        try:
+            send_ntfy(topic, title, message, click, priority)
+            delivered += 1
+            print("  (sent through ntfy)")
+        except Exception as err:
+            print(f"  (ntfy failed: {type(err).__name__})")
+
+    if not tried:
+        print("  (no notification secrets are set, so nothing was sent)")
+        return False
+    if not delivered:
+        # Stop before state.json is saved, so the next run tries this alert again.
+        raise RuntimeError("the notification could not be delivered")
     return True
 
 
