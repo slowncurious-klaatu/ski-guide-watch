@@ -1,4 +1,9 @@
 {
-  "failures": {},
-  "in_stock": {}
+  "failures": {
+    "Arc'teryx Resale": 0,
+    "Operator Outlet": 0,
+    "Tactical Distributors": 0
+  },
+  "in_stock": {},
+  "last_checked_day": "2026-11-29"
 }
