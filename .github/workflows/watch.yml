@@ -3,7 +3,7 @@ name: Ski Guide Jacket watch
 on:
   schedule:
     # Every 15 minutes, offset from the top of the hour (times are UTC).
-    - cron: "7,22,37,52 * * * *"
+    - cron: "3,18,33,48 * * * *"
   workflow_dispatch:
     inputs:
       test_notification:
@@ -44,8 +44,8 @@ jobs:
       - name: Save state
         run: |
           if ! git diff --quiet -- state.json; then
-            git config user.name "stock-watch"
-            git config user.email "stock-watch@users.noreply.github.com"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add state.json
             git commit -m "Update stock state"
             git push
