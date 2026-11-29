@@ -1,0 +1,42 @@
+name: Ski Guide Jacket watch
+
+on:
+  schedule:
+    # Every 15 minutes, offset from the top of the hour (times are UTC).
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      test_notification:
+        description: "Send a test notification only"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # lets the job save state.json back to the repository
+
+concurrency:
+  group: stock-watch
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check stock
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TEST_NOTIFY: ${{ inputs.test_notification && '1' || '' }}
+        run: python3 check_stock.py
+
+      - name: Save state
+        run: |
+          if ! git diff --quiet -- state.json; then
+            git config user.name "stock-watch"
+            git config user.email "stock-watch@users.noreply.github.com"
+            git add state.json
+            git commit -m "Update stock state"
+            git push
+          fi
