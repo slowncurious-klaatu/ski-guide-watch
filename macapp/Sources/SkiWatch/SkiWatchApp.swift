@@ -17,8 +17,8 @@ enum Main {
 }
 
 /// Draws the window's content into a PNG file without showing anything on screen.
-///   SkiWatch --snapshot out.png [--folder <checker folder>] [--dark]
-/// Used to check the layout after a change.
+///   SkiWatch --snapshot out.png [--folder <checker folder>] [--rules]
+/// Used to check the layout after a change. --rules draws the rules editor instead.
 enum Snapshot {
     static func render(to path: String, arguments: [String]) {
         let app = NSApplication.shared
@@ -27,14 +27,19 @@ enum Snapshot {
         if let at = arguments.firstIndex(of: "--folder"), at + 1 < arguments.count {
             folder = URL(fileURLWithPath: arguments[at + 1])
         }
-        let dark = arguments.contains("--dark")
         let store = Store(folder: folder)
-        let content = MainContent()
-            .environmentObject(store)
-            .frame(width: 720)
-            .background(Color(nsColor: .windowBackgroundColor))
-        let host = NSHostingView(rootView: content)
-        host.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        let content: AnyView
+        if arguments.contains("--rules") {
+            content = AnyView(RulesSheet(rules: store.rules).environmentObject(store))
+        } else {
+            content = AnyView(Board(scrolls: false)
+                .environmentObject(store)
+                .frame(width: 1240)
+                .fixedSize(horizontal: false, vertical: true)
+                .background(T.ground))
+        }
+        let host = NSHostingView(rootView: content.preferredColorScheme(.dark))
+        host.appearance = NSAppearance(named: .darkAqua)
         host.frame = NSRect(origin: .zero, size: host.fittingSize)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.appearance = host.appearance
@@ -56,7 +61,7 @@ struct SkiWatchApp: App {
         Window("Ski Watch", id: "main") {
             MainView().environmentObject(store)
         }
-        .defaultSize(width: 720, height: 800)
+        .defaultSize(width: 1240, height: 920)
 
         MenuBarExtra {
             MenuContent().environmentObject(store)

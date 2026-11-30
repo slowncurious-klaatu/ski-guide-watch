@@ -64,12 +64,22 @@ same restock can alert twice.
 
 ## Mac app (optional)
 
-`Ski Watch.app` shows what the Mac checker is doing, live: a countdown to the next check,
-every listing at each shop with its sizes (green in stock, grey sold out, your size outlined),
-and a bar for each recent check. It also adds a menu bar icon.
+`Ski Watch.app` shows what the Mac checker is doing, live, on a dark "lift board":
+
+- **Coverage strip:** whether the Mac checker and the GitHub backup are running, and what
+  happens while the Mac sleeps.
+- **Status pane:** a countdown to the next check, Check now, Pause and Test buttons, your
+  alert rules, and a "Show my size only" switch.
+- **Timeline:** checked periods, gaps and restocks over 2 hours, 24 hours or 7 days.
+- **Shops:** every listing with its sizes, when a Medium was last in stock, and price changes.
+  Clicking an in-stock size opens that shop's checkout.
+
+Alert rules (maximum price, minimum condition, colours) are set with **Edit rules** and saved
+in `rules.json` next to the checker. A Medium that breaks a rule still shows on the board,
+dimmed, but does not alert or open a checkout. The rules apply to the Mac checker only; the
+GitHub backup alerts for every Medium.
 
 - Build and install: `macapp/build.sh --install` (needs Apple's Command Line Tools, not Xcode).
-- Buttons: Check now, Pause or Resume, Test alert. Clicking a green size opens that shop's checkout.
 - The app only displays and controls the Mac checker above, so install that first. Quitting the
   app does not stop the checks.
 - After changing the Swift files in `macapp/Sources`, run the build command again.
