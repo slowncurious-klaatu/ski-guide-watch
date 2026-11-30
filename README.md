@@ -14,6 +14,7 @@ Shops covered: Tactical Distributors, Arc'teryx Resale, Operator Outlet.
 - `docs/` is the Home Screen app: a status page that also receives the alerts.
 - `requirements.txt` lists the one library the workflow installs to send alerts to the app.
 - `mac/` holds the optional checker that runs on a Mac.
+- `macapp/` holds the optional Mac app that shows the checker live.
 
 ## Setup: Home Screen app
 
@@ -60,6 +61,18 @@ Its files, log (`watch.log`) and own `state.json` live in `~/Library/Application
 To alert the phone it needs two files there: `vapid-private-key.txt` and `device-code.json`
 (the device code copied from the app). Because the Mac and GitHub keep separate state, the
 same restock can alert twice.
+
+## Mac app (optional)
+
+`Ski Watch.app` shows what the Mac checker is doing, live: a countdown to the next check,
+every listing at each shop with its sizes (green in stock, grey sold out, your size outlined),
+and a bar for each recent check. It also adds a menu bar icon.
+
+- Build and install: `macapp/build.sh --install` (needs Apple's Command Line Tools, not Xcode).
+- Buttons: Check now, Pause or Resume, Test alert. Clicking a green size opens that shop's checkout.
+- The app only displays and controls the Mac checker above, so install that first. Quitting the
+  app does not stop the checks.
+- After changing the Swift files in `macapp/Sources`, run the build command again.
 
 ## Changing what it watches
 

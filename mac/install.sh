@@ -43,6 +43,8 @@ cat > "$PLIST" <<EOF
   </array>
   <key>WorkingDirectory</key><string>$APP</string>
   <key>StartInterval</key><integer>$EVERY_SECONDS</integer>
+  <key>EnvironmentVariables</key>
+  <dict><key>SKIWATCH_INTERVAL</key><string>$EVERY_SECONDS</string></dict>
   <key>RunAtLoad</key><true/>
   <key>StandardOutPath</key><string>$APP/watch.log</string>
   <key>StandardErrorPath</key><string>$APP/watch.log</string>
