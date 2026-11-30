@@ -82,6 +82,8 @@ struct Status: Codable {
     var shops: [Shop]?
     var inStock: [StockItem]?
     var github: GitHubStatus?
+    /// Pages asked of the shops in the last check.
+    var requests: Int?
 }
 
 struct Run: Codable, Hashable {
@@ -89,6 +91,8 @@ struct Run: Codable, Hashable {
     var seconds: Double?
     var mediums: Int?
     var problems: Int?
+    /// Seconds between checks when this one ran.
+    var every: Double?
 }
 
 /// One stretch of the timeline.
@@ -130,6 +134,8 @@ final class Store: ObservableObject {
     @Published var rules = Rules()
     @Published var paused = false
     @Published var editingRules = false
+    /// Seconds between checks, from settings.json. Nil until the app or installer sets one.
+    @Published var chosenInterval: Double?
     @Published var installed = false
     @Published var now = Date()
     @Published var mySizeOnly = UserDefaults.standard.bool(forKey: "mySizeOnly") {
@@ -193,6 +199,11 @@ final class Store: ObservableObject {
             let plain = JSONDecoder()
             history = text.split(separator: "\n").compactMap { try? plain.decode(Run.self, from: Data($0.utf8)) }
         }
+        if changed("settings.json") {
+            let data = try? Data(contentsOf: file("settings.json"))
+            let values = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+            chosenInterval = (values?["interval"] as? NSNumber)?.doubleValue
+        }
         if changed("rules.json") {
             let data = try? Data(contentsOf: file("rules.json"))
             rules = data.flatMap { try? decoder.decode(Rules.self, from: $0) } ?? Rules()
@@ -204,7 +215,25 @@ final class Store: ObservableObject {
     var isChecking: Bool { status?.state == "checking" }
     var inStock: [StockItem] { status?.inStock ?? [] }
     var shops: [Shop] { status?.shops ?? [] }
-    var interval: Double { max(status?.interval ?? 120, 10) }
+    var interval: Double { max(chosenInterval ?? status?.interval ?? 120, 30) }
+
+    static let intervalChoices: [Double] = [30, 60, 120, 300, 600, 900]
+
+    static func intervalName(_ seconds: Double) -> String {
+        seconds < 60 ? "\(Int(seconds)) seconds" : (seconds == 60 ? "1 minute" : "\(Int(seconds / 60)) minutes")
+    }
+
+    func setInterval(_ seconds: Double) {
+        let data = try? JSONSerialization.data(withJSONObject: ["interval": seconds])
+        try? data?.write(to: file("settings.json"), options: .atomic)
+        refresh()
+    }
+
+    /// Roughly how many pages an hour the checker asks of the shops at this interval.
+    var requestsPerHour: Int? {
+        guard let each = status?.requests, each > 0 else { return nil }
+        return Int((Double(each) * 3600 / interval).rounded())
+    }
 
     /// Seconds until the next automatic check, or nil when that is unknown.
     var secondsToNext: Double? {
@@ -252,7 +281,7 @@ final class Store: ObservableObject {
     }
 
     var intervalText: String {
-        interval >= 120 ? "every \(Int(interval / 60)) min" : "every \(Int(interval)) s"
+        interval >= 60 ? "every \(Int(interval / 60)) min" : "every \(Int(interval)) s"
     }
 
     // MARK: Coverage
@@ -341,18 +370,19 @@ final class Store: ObservableObject {
             line.segments = [Segment(id: 0, kind: .before, start: line.from, end: end)]
             return line
         }
-        let allowed = max(interval * 2.5, 300)
+        // A gap is a wait much longer than the interval in force at the time.
+        func allowed(_ run: Run?) -> Double { max((run?.every ?? interval) * 2.5, 300) }
 
         // Stretches of back-to-back checks, over the whole history.
         var groups: [(start: Double, end: Double)] = []
         for run in history {
-            if let last = groups.last, run.at - last.end <= allowed {
+            if let last = groups.last, run.at - last.end <= allowed(run) {
                 groups[groups.count - 1].end = run.at
             } else {
                 groups.append((run.at, run.at))
             }
         }
-        if let last = groups.last, end - last.end <= allowed {
+        if let last = groups.last, end - last.end <= allowed(nil) {
             groups[groups.count - 1].end = end
         }
 
@@ -460,6 +490,8 @@ final class Store: ObservableObject {
     }
 
     func checkNow() {
+        // The flag tells the checker to run even though a check is not due yet.
+        FileManager.default.createFile(atPath: file("check-now").path, contents: nil)
         launch("/bin/launchctl", ["kickstart", "gui/\(getuid())/\(Self.jobLabel)"])
     }
 

@@ -13,7 +13,7 @@ SRC="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$HOME/Library/Application Support/SkiWatch"
 LABEL="com.skiwatch.checker"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-EVERY_SECONDS="${EVERY_SECONDS:-120}"
+TICK=30  # the job wakes every 30 seconds; mac_watch.py decides whether a check is due
 
 mkdir -p "$APP"
 chmod 700 "$APP"
@@ -29,6 +29,11 @@ if [ -f "$SRC/.local/vapid-private-key.txt" ] && [ ! -f "$APP/vapid-private-key.
   install -m 600 "$SRC/.local/vapid-private-key.txt" "$APP/vapid-private-key.txt"
 fi
 
+# EVERY_SECONDS=300 mac/install.sh sets how often to check without opening the app.
+if [ -n "${EVERY_SECONDS:-}" ]; then
+  printf '{"interval": %d}\n' "$EVERY_SECONDS" > "$APP/settings.json"
+fi
+
 mkdir -p "$HOME/Library/LaunchAgents"
 cat > "$PLIST" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -42,9 +47,7 @@ cat > "$PLIST" <<EOF
     <string>$APP/mac_watch.py</string>
   </array>
   <key>WorkingDirectory</key><string>$APP</string>
-  <key>StartInterval</key><integer>$EVERY_SECONDS</integer>
-  <key>EnvironmentVariables</key>
-  <dict><key>SKIWATCH_INTERVAL</key><string>$EVERY_SECONDS</string></dict>
+  <key>StartInterval</key><integer>$TICK</integer>
   <key>RunAtLoad</key><true/>
   <key>StandardOutPath</key><string>$APP/watch.log</string>
   <key>StandardErrorPath</key><string>$APP/watch.log</string>
@@ -58,5 +61,5 @@ if [ "${1:-}" = "--no-start" ]; then
 else
   launchctl bootstrap "gui/$(id -u)" "$PLIST"
   echo "Installed in: $APP"
-  echo "Checking every $EVERY_SECONDS seconds while this Mac is awake."
+  echo "Checking while this Mac is awake. Change how often in the Ski Watch app."
 fi

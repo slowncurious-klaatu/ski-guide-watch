@@ -13,6 +13,7 @@ It reuses check_stock.py and changes only what happens around it:
 
 Run with --test to send a test alert without checking the shops.
 A file named "paused" next to this script makes every run skip the check.
+How often it checks comes from settings.json, which the app writes.
 """
 import datetime
 import json
@@ -38,6 +39,10 @@ GITHUB_REPO = "slowncurious-klaatu/ski-guide-watch"  # where the backup check ru
 CONDITION_RANK = {"any": 0, "fair": 1, "good": 2, "great": 3, "very good": 3, "excellent": 4,
                   "like new": 5, "new": 6}
 PAUSE_FILE = "paused"
+SETTINGS_FILE = "settings.json"  # {"interval": seconds between checks}, written by the app
+FORCE_FILE = "check-now"         # the app creates this to ask for a check right away
+DEFAULT_INTERVAL = 120
+TICK = 30  # how often the background job wakes this script; also the shortest interval
 IN_STOCK_PRIORITY = 5  # check_stock.py uses this priority only for "In stock" alerts
 SHORT_SIZES = {"x-small": "XS", "small": "S", "medium": "M", "large": "L", "x-large": "XL",
                "xx-large": "XXL", "2x-large": "XXL", "3x-large": "3XL", "xxx-large": "3XL"}
@@ -112,6 +117,7 @@ def load_status():
 
 
 def remembering_fetch(url):
+    run["requests"] = run.get("requests", 0) + 1
     data = fetch_json(url)
     if url.endswith(".js") and isinstance(data, dict) and "variants" in data:
         seen_products.append((url[:-3], data))
@@ -272,6 +278,7 @@ def add_history(started, mediums):
         "seconds": round(time.time() - started, 2),
         "mediums": mediums,
         "problems": sum(1 for shop in status["shops"] if shop.get("problems")),
+        "every": status.get("interval"),
     })
     try:
         with open(HISTORY_FILE, encoding="utf-8") as fh:
@@ -284,19 +291,20 @@ def add_history(started, mediums):
     os.replace(HISTORY_FILE + ".tmp", HISTORY_FILE)
 
 
-def run_check():
+def run_check(interval):
     started = time.time()
     load_status()
     status.update({
         "state": "checking",
         "checking": None,
         "run_started": started,
-        "interval": float(os.environ.get("SKIWATCH_INTERVAL", "120")),
+        "interval": interval,
         "phone_alerts": bool(os.environ["VAPID_PRIVATE_KEY"] and os.environ["PUSH_SUBSCRIPTION"]),
         "error": None,
         "rules": load_json(RULES_FILE, {}),
     })
     run["listings"] = load_json(LISTINGS_FILE, {})
+    run["requests"] = 0
     save_status()
 
     cs.fetch_json = remembering_fetch
@@ -312,6 +320,7 @@ def run_check():
         month_ago = time.time() - 30 * 86400
         save_json(LISTINGS_FILE, {key: seen for key, seen in run["listings"].items()
                                   if seen.get("seen_at", 0) > month_ago})
+        status["requests"] = run["requests"]  # pages asked of the shops this run
         check_github()
         try:
             with open(cs.STATE_FILE, encoding="utf-8") as fh:
@@ -328,6 +337,20 @@ def run_check():
 
 
 def main():
+    testing = "--test" in sys.argv
+    # The background job wakes this script every 30 seconds; most times there is
+    # nothing to do. A check runs when one is due, or when the app asked for one.
+    interval = max(float(load_json(SETTINGS_FILE, {}).get("interval") or DEFAULT_INTERVAL), TICK)
+    forced = os.path.exists(FORCE_FILE)
+    if forced:
+        os.remove(FORCE_FILE)
+    if not testing:
+        if os.path.exists(PAUSE_FILE):
+            return 0
+        last = load_json(STATUS_FILE, {}).get("run_started") or 0
+        if not forced and time.time() - last < interval - 5:
+            return 0
+
     try:
         if os.path.getsize(LOG_FILE) > LOG_LIMIT:
             open(LOG_FILE, "w").close()
@@ -339,18 +362,14 @@ def main():
     os.environ.pop("NTFY_TOPIC", None)
     os.environ["VAPID_PRIVATE_KEY"] = read_file("vapid-private-key.txt")
     os.environ["PUSH_SUBSCRIPTION"] = read_file("device-code.json")
-    cs.FAILURES_BEFORE_ALERT = 30  # at one check every 2 minutes, an hour of failures
+    cs.FAILURES_BEFORE_ALERT = max(3, round(3600 / interval))  # about an hour of failures
     cs.notify = notify
 
-    if "--test" in sys.argv:
+    if testing:
         os.environ["TEST_NOTIFY"] = "1"
         return cs.main()
     os.environ.pop("TEST_NOTIFY", None)
-
-    if os.path.exists(PAUSE_FILE):
-        print("paused: no check this time")
-        return 0
-    return run_check()
+    return run_check(interval)
 
 
 if __name__ == "__main__":

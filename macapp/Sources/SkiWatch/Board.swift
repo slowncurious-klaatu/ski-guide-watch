@@ -122,7 +122,25 @@ struct Sidebar: View {
                 HStack(alignment: .firstTextBaseline) {
                     BoardLabel(text: "Next check")
                     Spacer()
-                    Text(store.intervalText).font(F.body(12)).foregroundStyle(T.muted)
+                    Menu {
+                        Picker("Check", selection: Binding(
+                            get: { store.interval },
+                            set: { store.setInterval($0) })) {
+                            ForEach(Store.intervalChoices, id: \.self) { seconds in
+                                Text("Every \(Store.intervalName(seconds))").tag(seconds)
+                            }
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                    } label: {
+                        Text(store.intervalText.uppercased())
+                            .font(F.board(13, .semibold))
+                            .tracking(1.2)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .disabled(!store.installed)
+                    .help("Change how often the shops are checked")
                 }
                 Text(store.countdownText.uppercased())
                     .font(F.board(88, .semibold))
@@ -139,6 +157,11 @@ struct Sidebar: View {
                     }
                 }
                 .frame(height: 6)
+                if let perHour = store.requestsPerHour {
+                    Text("About \(perHour) page requests an hour to the shops.")
+                        .font(F.body(12))
+                        .foregroundStyle(T.muted)
+                }
             }
 
             HStack(spacing: 10) {

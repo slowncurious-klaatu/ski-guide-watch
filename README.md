@@ -53,7 +53,8 @@ shop's checkout in the browser with the jacket already in the cart. It never pay
 confirm the purchase yourself.
 
 - Install or update: `mac/install.sh` (run it again after changing `check_stock.py`).
-- Check less or more often: `EVERY_SECONDS=300 mac/install.sh`.
+- Check less or more often: use the menu next to "Next check" in the Mac app (30 seconds to
+  15 minutes), or run `EVERY_SECONDS=300 mac/install.sh`. The default is every 2 minutes.
 - Test alert: `~/Library/Application\ Support/SkiWatch/venv/bin/python ~/Library/Application\ Support/SkiWatch/mac_watch.py --test`
 - Stop it: `mac/uninstall.sh` (add `--all` to delete its files too).
 
