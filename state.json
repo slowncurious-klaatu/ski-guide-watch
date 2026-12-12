@@ -1,8 +1,8 @@
 {
   "failures": {
-    "Arc'teryx Resale": 0,
-    "Operator Outlet": 0,
-    "Tactical Distributors": 0
+    "Arc'teryx Resale": 1,
+    "Operator Outlet": 1,
+    "Tactical Distributors": 1
   },
   "in_stock": {
     "Tactical Distributors|2nd-arcteryx-ski-guide-jacket-m|47528980611156": {
@@ -22,5 +22,5 @@
       "variant": "Tanager / Medium"
     }
   },
-  "last_checked_day": "2026-12-11"
+  "last_checked_day": "2026-12-12"
 }
